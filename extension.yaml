@@ -1,0 +1,6 @@
+Id: CoverGenerator_krimotz
+Name: Cover Generator
+Author: krimotz
+Version: 1.0
+Module: CoverGenerator.dll
+Type: GenericPlugin

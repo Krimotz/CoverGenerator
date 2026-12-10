@@ -1,0 +1,143 @@
+using ImageMagick;
+using Newtonsoft.Json.Linq;
+using Playnite.SDK;
+using Playnite.SDK.Models;
+using System;
+using System.IO;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Threading.Tasks;
+
+namespace CoverGenerator
+{
+    public static class CoverGeneratorCore
+    {
+        private static readonly HttpClient http = new HttpClient();
+
+        public static async Task GenerateAsync(Game game, CoverGeneratorSettings settings, IPlayniteAPI api)
+        {
+            if (game == null || string.IsNullOrWhiteSpace(settings.BackgroundPath))
+                return;
+
+            string tempLogo = null;
+            try
+            {
+                string logoPath = null;
+                if (settings.PreferCustomLogo && File.Exists(settings.CustomLogoPath))
+                    logoPath = settings.CustomLogoPath;
+                else if (!string.IsNullOrWhiteSpace(settings.SteamGridDbApiKey))
+                {
+                    tempLogo = await DownloadLogoFromSgdb(game.Name, settings.SteamGridDbApiKey);
+                    logoPath = tempLogo;
+                }
+                if (string.IsNullOrEmpty(logoPath) && File.Exists(settings.CustomLogoPath))
+                    logoPath = settings.CustomLogoPath;
+
+                int targetW, targetH;
+                GetTargetSize(settings.Ratio, settings.Landscape, out targetW, out targetH);
+
+                using (var bg = new MagickImage(settings.BackgroundPath))
+                {
+                    var geo = new MagickGeometry(targetW, targetH) { FillArea = true };
+                    bg.Resize(geo);
+                    bg.Crop(targetW, targetH, Gravity.Center);
+                    bg.RePage();
+
+                    if (!string.IsNullOrEmpty(logoPath) && File.Exists(logoPath))
+                    {
+                        using (var logo = new MagickImage(logoPath))
+                        {
+                            logo.ColorSpace = ColorSpace.Gray;
+                            double shorterSide = Math.Min(targetW, targetH);
+                            double maxLogoDim = shorterSide * 0.6;
+                            double logoMax = Math.Max(logo.Width, logo.Height);
+                            double scale = maxLogoDim / logoMax;
+                            if (scale < 1.0)
+                                logo.Resize((int)(logo.Width * scale), (int)(logo.Height * scale));
+                            bg.Composite(logo, Gravity.Center, CompositeOperator.Over);
+                        }
+                    }
+
+                    string tempOutput = Path.Combine(Path.GetTempPath(), $"cover_{game.Id}.png");
+                    bg.Write(tempOutput);
+
+                    if (!File.Exists(tempOutput))
+                        return;
+
+                    if (!string.IsNullOrEmpty(game.CoverImage))
+                        api.Database.RemoveFile(game.CoverImage);
+
+                    game.CoverImage = api.Database.AddFile(tempOutput, game.Id);
+                    api.Database.Games.Update(game);
+
+                    try { File.Delete(tempOutput); } catch { }
+                }
+            }
+            catch (Exception ex)
+            {
+                api.Notifications.Add(new NotificationMessage(
+                    $"CoverGen_{game.Id}",
+                    $"Cover generation failed for {game.Name}: {ex.Message}",
+                    NotificationType.Error));
+            }
+            finally
+            {
+                if (!string.IsNullOrEmpty(tempLogo) && File.Exists(tempLogo))
+                {
+                    try { File.Delete(tempLogo); } catch { }
+                }
+            }
+        }
+
+        private static void GetTargetSize(OutputRatio ratio, bool landscape, out int w, out int h)
+        {
+            const int baseShort = 600;
+            switch (ratio)
+            {
+                case OutputRatio.Square:
+                    w = h = baseShort; break;
+                case OutputRatio.ThreeFour:
+                    if (landscape) { w = 800; h = 600; }
+                    else { w = 600; h = 800; }
+                    break;
+                case OutputRatio.NineSixteen:
+                    if (landscape) { w = 1920; h = 1080; }
+                    else { w = 1080; h = 1920; }
+                    break;
+                default:
+                    w = h = baseShort; break;
+            }
+        }
+
+        private static async Task<string> DownloadLogoFromSgdb(string gameName, string apiKey)
+        {
+            try
+            {
+                http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+
+                string searchUrl = $"https://www.steamgriddb.com/api/v2/search/autocomplete/{Uri.EscapeDataString(gameName)}";
+                string searchJson = await http.GetStringAsync(searchUrl);
+                var searchObj = JObject.Parse(searchJson);
+                var dataArray = searchObj["data"] as JArray;
+                if (dataArray == null || dataArray.Count == 0) return null;
+                int gameId = dataArray[0]["id"].Value<int>();
+
+                string logoUrl = $"https://www.steamgriddb.com/api/v2/logos/game/{gameId}";
+                string logoJson = await http.GetStringAsync(logoUrl);
+                var logoObj = JObject.Parse(logoJson);
+                var logos = logoObj["data"] as JArray;
+                if (logos == null || logos.Count == 0) return null;
+                string url = logos[0]["url"].Value<string>();
+
+                byte[] bytes = await http.GetByteArrayAsync(url);
+                string localPath = Path.Combine(Path.GetTempPath(), $"logo_{Guid.NewGuid()}.png");
+                File.WriteAllBytes(localPath, bytes);
+                return localPath;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+    }
+}
