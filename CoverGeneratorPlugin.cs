@@ -26,18 +26,6 @@ namespace CoverGenerator
             return new CoverGeneratorSettingsView { DataContext = settings };
         }
 
-        public override void OnLibraryUpdated()
-        {
-            if (!settings.AutoProcess) return;
-            foreach (var game in api.Database.Games)
-            {
-                if (string.IsNullOrEmpty(game.CoverImage))
-                {
-                    _ = CoverGeneratorCore.GenerateAsync(game, settings, api);
-                }
-            }
-        }
-
         public override IEnumerable<GameMenuItem> GetGameMenuItems(GetGameMenuItemsArgs args)
         {
             yield return new GameMenuItem
