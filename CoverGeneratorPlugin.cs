@@ -26,17 +26,17 @@ namespace CoverGenerator
             return new CoverGeneratorSettingsView { DataContext = settings };
         }
 
-       public override void OnLibraryUpdated(OnLibraryUpdatedEventArgs args)
-{
-    if (!settings.AutoProcess) return;
-    foreach (var game in api.Database.Games)
-    {
-        if (string.IsNullOrEmpty(game.CoverImage))
+        public override void OnLibraryUpdated()
         {
-            _ = CoverGeneratorCore.GenerateAsync(game, settings, api);
+            if (!settings.AutoProcess) return;
+            foreach (var game in api.Database.Games)
+            {
+                if (string.IsNullOrEmpty(game.CoverImage))
+                {
+                    _ = CoverGeneratorCore.GenerateAsync(game, settings, api);
+                }
+            }
         }
-    }
-}
 
         public override IEnumerable<GameMenuItem> GetGameMenuItems(GetGameMenuItemsArgs args)
         {
