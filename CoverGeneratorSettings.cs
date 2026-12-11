@@ -4,6 +4,8 @@ using System.Collections.Generic;
 namespace CoverGenerator
 {
     public enum OutputRatio { None, Square, ThreeFour, NineSixteen }
+    public enum LogoColorMode { Original, Grayscale, White, Black }
+    public enum LogoSizeMode { Fixed, FillWidth }
 
     public class CoverGeneratorSettings : ObservableObject, ISettings
     {
@@ -15,6 +17,8 @@ namespace CoverGenerator
         private bool preferCustomLogo = false;
         private OutputRatio ratio = OutputRatio.None;
         private bool landscape = false;
+        private LogoColorMode colorMode = LogoColorMode.Grayscale;
+        private LogoSizeMode sizeMode = LogoSizeMode.Fixed;
 
         public bool AutoProcess { get => autoProcess; set => SetValue(ref autoProcess, value); }
         public string BackgroundPath { get => backgroundPath; set => SetValue(ref backgroundPath, value); }
@@ -23,6 +27,8 @@ namespace CoverGenerator
         public bool PreferCustomLogo { get => preferCustomLogo; set => SetValue(ref preferCustomLogo, value); }
         public OutputRatio Ratio { get => ratio; set => SetValue(ref ratio, value); }
         public bool Landscape { get => landscape; set => SetValue(ref landscape, value); }
+        public LogoColorMode ColorMode { get => colorMode; set => SetValue(ref colorMode, value); }
+        public LogoSizeMode SizeMode { get => sizeMode; set => SetValue(ref sizeMode, value); }
 
         public CoverGeneratorSettings() { }
 
@@ -39,15 +45,14 @@ namespace CoverGenerator
                 PreferCustomLogo = saved.PreferCustomLogo;
                 Ratio = saved.Ratio;
                 Landscape = saved.Landscape;
+                ColorMode = saved.ColorMode;
+                SizeMode = saved.SizeMode;
             }
         }
 
         public void BeginEdit() { }
         public void CancelEdit() { }
-        public void EndEdit()
-        {
-            plugin?.SavePluginSettings(this);
-        }
+        public void EndEdit() { plugin?.SavePluginSettings(this); }
         public bool VerifySettings(out List<string> errors)
         {
             errors = new List<string>();
