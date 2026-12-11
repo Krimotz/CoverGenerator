@@ -6,6 +6,7 @@ namespace CoverGenerator
     public enum OutputRatio { None, Square, ThreeFour, NineSixteen }
     public enum LogoColorMode { Original, Grayscale, White, Black }
     public enum LogoSizeMode { Fixed, FillWidth }
+    public enum LogoPickMode { First, Second, Third, Random }
 
     public class CoverGeneratorSettings : ObservableObject, ISettings
     {
@@ -19,6 +20,7 @@ namespace CoverGenerator
         private bool landscape = false;
         private LogoColorMode colorMode = LogoColorMode.Grayscale;
         private LogoSizeMode sizeMode = LogoSizeMode.Fixed;
+        private LogoPickMode logoPick = LogoPickMode.First;
 
         public bool AutoProcess { get => autoProcess; set => SetValue(ref autoProcess, value); }
         public string BackgroundPath { get => backgroundPath; set => SetValue(ref backgroundPath, value); }
@@ -29,6 +31,7 @@ namespace CoverGenerator
         public bool Landscape { get => landscape; set => SetValue(ref landscape, value); }
         public LogoColorMode ColorMode { get => colorMode; set => SetValue(ref colorMode, value); }
         public LogoSizeMode SizeMode { get => sizeMode; set => SetValue(ref sizeMode, value); }
+        public LogoPickMode LogoPick { get => logoPick; set => SetValue(ref logoPick, value); }
 
         public CoverGeneratorSettings() { }
 
@@ -47,6 +50,7 @@ namespace CoverGenerator
                 Landscape = saved.Landscape;
                 ColorMode = saved.ColorMode;
                 SizeMode = saved.SizeMode;
+                LogoPick = saved.LogoPick;
             }
         }
 
