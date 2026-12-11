@@ -49,7 +49,7 @@ namespace CoverGenerator
                     api.Notifications.Add(new NotificationMessage(
                         $"CoverGen_NoLogo_{game.Id}",
                         $"No logo found for {game.Name}.",
-                        NotificationType.Info));
+                        NotificationType.Warning));
                 }
 
                 using (var bg = new MagickImage(settings.BackgroundPath))
@@ -74,14 +74,41 @@ namespace CoverGenerator
                     {
                         using (var logo = new MagickImage(logoPath))
                         {
-                            logo.ColorSpace = ColorSpace.Gray;
+                            logo.Alpha(AlphaOption.Off);
 
-                            double shorterSide = Math.Min(targetW, targetH);
-                            double maxLogoDim = shorterSide * 0.6;
-                            double logoMax = Math.Max(logo.Width, logo.Height);
-                            double scale = maxLogoDim / logoMax;
-                            if (scale < 1.0)
-                                logo.Resize((int)(logo.Width * scale), (int)(logo.Height * scale));
+                            switch (settings.ColorMode)
+                            {
+                                case LogoColorMode.Grayscale:
+                                    logo.ColorSpace = ColorSpace.Gray;
+                                    break;
+                                case LogoColorMode.White:
+                                    logo.ColorSpace = ColorSpace.Gray;
+                                    logo.Level(new Percentage(100), new Percentage(100));
+                                    logo.Negate();
+                                    break;
+                                case LogoColorMode.Black:
+                                    logo.ColorSpace = ColorSpace.Gray;
+                                    logo.Level(new Percentage(100), new Percentage(100));
+                                    break;
+                                case LogoColorMode.Original:
+                                default:
+                                    break;
+                            }
+
+                            if (settings.SizeMode == LogoSizeMode.FillWidth)
+                            {
+                                double scaleW = (double)targetW / logo.Width;
+                                logo.Resize((int)targetW, (int)(logo.Height * scaleW));
+                            }
+                            else
+                            {
+                                double shorterSide = Math.Min(targetW, targetH);
+                                double maxLogoDim = shorterSide * 0.6;
+                                double logoMax = Math.Max(logo.Width, logo.Height);
+                                double scale = maxLogoDim / logoMax;
+                                if (scale < 1.0)
+                                    logo.Resize((int)(logo.Width * scale), (int)(logo.Height * scale));
+                            }
 
                             bg.Composite(logo, Gravity.Center, CompositeOperator.Over);
                         }
@@ -154,7 +181,7 @@ namespace CoverGenerator
                         api.Notifications.Add(new NotificationMessage(
                             $"CoverGen_SgdbSearch_{Guid.NewGuid()}",
                             $"SteamGridDB search failed for '{gameName}': HTTP {(int)searchResp.StatusCode}",
-                            NotificationType.Info));
+                            NotificationType.Warning));
                         return null;
                     }
 
@@ -166,7 +193,7 @@ namespace CoverGenerator
                         api.Notifications.Add(new NotificationMessage(
                             $"CoverGen_SgdbSearch_{Guid.NewGuid()}",
                             $"SteamGridDB search returned no results for '{gameName}'.",
-                            NotificationType.Info));
+                            NotificationType.Warning));
                         return null;
                     }
                     int gameId = dataArray[0]["id"].Value<int>();
@@ -182,7 +209,7 @@ namespace CoverGenerator
                             api.Notifications.Add(new NotificationMessage(
                                 $"CoverGen_SgdbLogo_{Guid.NewGuid()}",
                                 $"SteamGridDB logo fetch failed for '{gameName}': HTTP {(int)logoResp.StatusCode}",
-                                NotificationType.Info));
+                                NotificationType.Warning));
                             return null;
                         }
 
@@ -194,7 +221,7 @@ namespace CoverGenerator
                             api.Notifications.Add(new NotificationMessage(
                                 $"CoverGen_SgdbLogo_{Guid.NewGuid()}",
                                 $"SteamGridDB has no logos for '{gameName}' (id {gameId}).",
-                                NotificationType.Info));
+                                NotificationType.Warning));
                             return null;
                         }
                         string url = logos[0]["url"].Value<string>();
@@ -212,7 +239,7 @@ namespace CoverGenerator
                                     api.Notifications.Add(new NotificationMessage(
                                         $"CoverGen_BadLogo_{Guid.NewGuid()}",
                                         $"Downloaded logo for '{gameName}' is empty.",
-                                        NotificationType.Info));
+                                        NotificationType.Warning));
                                     try { File.Delete(localPath); } catch { }
                                     return null;
                                 }
@@ -223,7 +250,7 @@ namespace CoverGenerator
                             api.Notifications.Add(new NotificationMessage(
                                 $"CoverGen_BadLogo_{Guid.NewGuid()}",
                                 $"Downloaded logo for '{gameName}' is not a valid image: {ex.Message}",
-                                NotificationType.Info));
+                                NotificationType.Warning));
                             try { File.Delete(localPath); } catch { }
                             return null;
                         }
