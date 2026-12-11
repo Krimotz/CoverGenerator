@@ -16,6 +16,7 @@ namespace CoverGenerator
         private string steamGridDbApiKey = string.Empty;
         private string customLogoPath = string.Empty;
         private bool preferCustomLogo = false;
+        private bool useEmlLogo = true;
         private OutputRatio ratio = OutputRatio.None;
         private bool landscape = false;
         private LogoColorMode colorMode = LogoColorMode.Grayscale;
@@ -27,6 +28,7 @@ namespace CoverGenerator
         public string SteamGridDbApiKey { get => steamGridDbApiKey; set => SetValue(ref steamGridDbApiKey, value); }
         public string CustomLogoPath { get => customLogoPath; set => SetValue(ref customLogoPath, value); }
         public bool PreferCustomLogo { get => preferCustomLogo; set => SetValue(ref preferCustomLogo, value); }
+        public bool UseEmlLogo { get => useEmlLogo; set => SetValue(ref useEmlLogo, value); }
         public OutputRatio Ratio { get => ratio; set => SetValue(ref ratio, value); }
         public bool Landscape { get => landscape; set => SetValue(ref landscape, value); }
         public LogoColorMode ColorMode { get => colorMode; set => SetValue(ref colorMode, value); }
@@ -46,6 +48,7 @@ namespace CoverGenerator
                 SteamGridDbApiKey = saved.SteamGridDbApiKey;
                 CustomLogoPath = saved.CustomLogoPath;
                 PreferCustomLogo = saved.PreferCustomLogo;
+                UseEmlLogo = saved.UseEmlLogo;
                 Ratio = saved.Ratio;
                 Landscape = saved.Landscape;
                 ColorMode = saved.ColorMode;
