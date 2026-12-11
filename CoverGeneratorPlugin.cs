@@ -18,13 +18,18 @@ namespace CoverGenerator
         public static IPlayniteAPI Api { get; private set; }
 
         public CoverGeneratorPlugin(IPlayniteAPI api) : base(api)
-        {
-            ImageMagick.MagickAnyCPU.CacheDirectory = System.IO.Path.Combine(api.Paths.ExtensionsDataPath, "MagickCache");
+{
+    ImageMagick.MagickAnyCPU.CacheDirectory = System.IO.Path.Combine(api.Paths.ExtensionsDataPath, "MagickCache");
 
-            this.api = api;
-            Api = api;
-            settings = new CoverGeneratorSettings(this);
-        }
+    this.api = api;
+    Api = api;
+    settings = new CoverGeneratorSettings(this);
+
+    Properties = new GenericPluginProperties
+    {
+        HasSettings = true
+    };
+}
 
         public override ISettings GetSettings(bool firstRunSettings) => settings;
 
