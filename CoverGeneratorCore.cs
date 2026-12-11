@@ -217,7 +217,7 @@ namespace CoverGenerator
             {
                 var histogram = original.Histogram();
                 IMagickColor<byte> dominant = null;
-                ulong bestCount = 0;
+                int bestCount = 0;
 
                 foreach (var entry in histogram)
                 {
