@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace CoverGenerator
 {
     public enum OutputRatio { None, Square, ThreeFour, NineSixteen }
-    public enum LogoColorMode { Original, Grayscale, White, Black }
+    public enum LogoColorMode { Original, Grayscale, White, Black, PreserveRed, DominantColor }
     public enum LogoSizeMode { Fixed, FillWidth, Margin10Percent }
     public enum LogoPickMode { First, Second, Third, Random }
 
@@ -22,6 +22,7 @@ namespace CoverGenerator
         private LogoColorMode colorMode = LogoColorMode.Grayscale;
         private LogoSizeMode sizeMode = LogoSizeMode.Fixed;
         private LogoPickMode logoPick = LogoPickMode.First;
+        private double dominantTolerance = 25.0;
 
         public bool AutoProcess { get => autoProcess; set => SetValue(ref autoProcess, value); }
         public string BackgroundPath { get => backgroundPath; set => SetValue(ref backgroundPath, value); }
@@ -34,6 +35,7 @@ namespace CoverGenerator
         public LogoColorMode ColorMode { get => colorMode; set => SetValue(ref colorMode, value); }
         public LogoSizeMode SizeMode { get => sizeMode; set => SetValue(ref sizeMode, value); }
         public LogoPickMode LogoPick { get => logoPick; set => SetValue(ref logoPick, value); }
+        public double DominantTolerance { get => dominantTolerance; set => SetValue(ref dominantTolerance, value); }
 
         public CoverGeneratorSettings() { }
 
@@ -54,6 +56,7 @@ namespace CoverGenerator
                 ColorMode = saved.ColorMode;
                 SizeMode = saved.SizeMode;
                 LogoPick = saved.LogoPick;
+                DominantTolerance = saved.DominantTolerance;
             }
         }
 
