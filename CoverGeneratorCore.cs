@@ -74,7 +74,7 @@ namespace CoverGenerator
                     api.Notifications.Add(new NotificationMessage(
                         $"CoverGen_NoLogo_{game.Id}",
                         $"No logo found for {game.Name}.",
-                        NotificationType.Warning));
+                        NotificationType.Info));
                 }
 
                 using (var bg = new MagickImage(settings.BackgroundPath))
@@ -199,28 +199,14 @@ namespace CoverGenerator
 
                 using (var mask = new MagickImage(MagickColors.Black, original.Width, original.Height))
                 {
-                    // Build a mask: white where the pixel is clearly red, black elsewhere
-                    using (var red = new MagickImage(original))
-                    {
-                        red.Separate(Channels.Red).First().CopyTo(mask);
-                    }
-                    using (var green = new MagickImage(original))
-                    {
-                        green.Separate(Channels.Green).First();
-                        mask.Composite(green, CompositeOperator.MinusSrc);
-                    }
-                    using (var blue = new MagickImage(original))
-                    {
-                        blue.Separate(Channels.Blue).First();
-                        mask.Composite(blue, CompositeOperator.MinusSrc);
-                    }
+                    mask.Fx("(r - max(g,b)) > 20 ? 1 : 0");
+                    mask.Alpha(AlphaOption.Off);
 
-                    // Threshold: anything > 20 redness counts
-                    mask.Threshold(new Percentage(8));
-
-                    logo.Composite(original, CompositeOperator.SrcOver);
-                    logo.Composite(original, CompositeOperator.SrcIn);
-                    logo.Composite(mask, CompositeOperator.CopyAlpha);
+                    using (var tinted = new MagickImage(original))
+                    {
+                        logo.Composite(tinted, CompositeOperator.SrcOver);
+                        logo.Composite(mask, CompositeOperator.CopyAlpha);
+                    }
                 }
             }
         }
@@ -229,17 +215,17 @@ namespace CoverGenerator
         {
             using (var original = new MagickImage(logo))
             {
-                // Find the dominant non-neutral color
                 var histogram = original.Histogram();
-                IMagickColor<ushort> dominant = null;
+                IMagickColor<byte> dominant = null;
                 ulong bestCount = 0;
+
                 foreach (var entry in histogram)
                 {
                     var c = entry.Key;
-                    ushort r = c.R, g = c.G, b = c.B;
-                    ushort max = Math.Max(r, Math.Max(g, b));
-                    ushort min = Math.Min(r, Math.Min(g, b));
-                    if (max - min < 3000) continue; // skip near-grey / near-black / near-white
+                    int r = c.R, g = c.G, b = c.B;
+                    int max = Math.Max(r, Math.Max(g, b));
+                    int min = Math.Min(r, Math.Min(g, b));
+                    if (max - min < 30) continue;
                     if (entry.Value > bestCount)
                     {
                         bestCount = entry.Value;
@@ -249,7 +235,6 @@ namespace CoverGenerator
 
                 if (dominant == null)
                 {
-                    // No colored pixels found; fall back to grayscale
                     logo.ColorSpace = ColorSpace.Gray;
                     return;
                 }
@@ -257,21 +242,20 @@ namespace CoverGenerator
                 logo.ColorSpace = ColorSpace.Gray;
                 logo.ColorSpace = ColorSpace.sRGB;
 
-                // Build a mask of pixels close to the dominant hue
                 double tol = Math.Max(1, Math.Min(100, tolerance)) / 100.0;
+                double threshold = tol * 255.0;
                 int dr = dominant.R, dg = dominant.G, db = dominant.B;
 
                 using (var mask = new MagickImage(original))
                 {
-                    // Pixel-level expression: distance in RGB < tolerance * 255
-                    double threshold = tol * 255.0;
                     mask.Fx($"sqrt((r-{dr})^2+(g-{dg})^2+(b-{db})^2) < {threshold} ? 1 : 0");
-                }
+                    mask.Alpha(AlphaOption.Off);
 
-                using (var tinted = new MagickImage(original))
-                {
-                    logo.Composite(tinted, CompositeOperator.SrcOver);
-                    logo.Composite(mask, CompositeOperator.CopyAlpha);
+                    using (var tinted = new MagickImage(original))
+                    {
+                        logo.Composite(tinted, CompositeOperator.SrcOver);
+                        logo.Composite(mask, CompositeOperator.CopyAlpha);
+                    }
                 }
             }
         }
@@ -312,7 +296,7 @@ namespace CoverGenerator
                         api.Notifications.Add(new NotificationMessage(
                             $"CoverGen_SgdbSearch_{Guid.NewGuid()}",
                             $"SteamGridDB search failed for '{gameName}': HTTP {(int)searchResp.StatusCode}",
-                            NotificationType.Warning));
+                            NotificationType.Info));
                         return null;
                     }
 
@@ -324,7 +308,7 @@ namespace CoverGenerator
                         api.Notifications.Add(new NotificationMessage(
                             $"CoverGen_SgdbSearch_{Guid.NewGuid()}",
                             $"SteamGridDB search returned no results for '{gameName}'.",
-                            NotificationType.Warning));
+                            NotificationType.Info));
                         return null;
                     }
                     int gameId = dataArray[0]["id"].Value<int>();
@@ -340,7 +324,7 @@ namespace CoverGenerator
                             api.Notifications.Add(new NotificationMessage(
                                 $"CoverGen_SgdbLogo_{Guid.NewGuid()}",
                                 $"SteamGridDB logo fetch failed for '{gameName}': HTTP {(int)logoResp.StatusCode}",
-                                NotificationType.Warning));
+                                NotificationType.Info));
                             return null;
                         }
 
@@ -352,7 +336,7 @@ namespace CoverGenerator
                             api.Notifications.Add(new NotificationMessage(
                                 $"CoverGen_SgdbLogo_{Guid.NewGuid()}",
                                 $"SteamGridDB has no logos for '{gameName}' (id {gameId}).",
-                                NotificationType.Warning));
+                                NotificationType.Info));
                             return null;
                         }
 
@@ -384,7 +368,7 @@ namespace CoverGenerator
                                     api.Notifications.Add(new NotificationMessage(
                                         $"CoverGen_BadLogo_{Guid.NewGuid()}",
                                         $"Downloaded logo for '{gameName}' is empty.",
-                                        NotificationType.Warning));
+                                        NotificationType.Info));
                                     try { File.Delete(localPath); } catch { }
                                     return null;
                                 }
@@ -395,7 +379,7 @@ namespace CoverGenerator
                             api.Notifications.Add(new NotificationMessage(
                                 $"CoverGen_BadLogo_{Guid.NewGuid()}",
                                 $"Downloaded logo for '{gameName}' is not a valid image: {ex.Message}",
-                                NotificationType.Warning));
+                                NotificationType.Info));
                             try { File.Delete(localPath); } catch { }
                             return null;
                         }
