@@ -26,6 +26,8 @@ namespace CoverGenerator
             .Select(m => new LogoPickItem { Value = m, Display = m.ToString() })
             .ToList();
 
+        public static string ColorDisplayPublic(LogoColorMode c) => ColorDisplay(c);
+
         private static string RatioDisplay(OutputRatio r)
         {
             switch (r)
