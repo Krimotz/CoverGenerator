@@ -18,7 +18,7 @@ namespace CoverGenerator
 
         public static List<SizeItem> SizeValues => Enum.GetValues(typeof(LogoSizeMode))
             .Cast<LogoSizeMode>()
-            .Select(s => new SizeItem { Value = s, Display = s == LogoSizeMode.Fixed ? "Fixed (60% shorter side)" : "Fill width" })
+            .Select(s => new SizeItem { Value = s, Display = SizeDisplay(s) })
             .ToList();
 
         public static List<LogoPickItem> LogoPickValues => Enum.GetValues(typeof(LogoPickMode))
@@ -35,6 +35,17 @@ namespace CoverGenerator
                 case OutputRatio.ThreeFour: return "3:4";
                 case OutputRatio.NineSixteen: return "9:16";
                 default: return r.ToString();
+            }
+        }
+
+        private static string SizeDisplay(LogoSizeMode s)
+        {
+            switch (s)
+            {
+                case LogoSizeMode.Fixed: return "Fixed (60% shorter side)";
+                case LogoSizeMode.FillWidth: return "Fill width";
+                case LogoSizeMode.Margin10Percent: return "Fit with 10% margin";
+                default: return s.ToString();
             }
         }
     }
