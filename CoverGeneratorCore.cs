@@ -6,6 +6,7 @@ using System;
 using System.IO;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace CoverGenerator
@@ -13,8 +14,22 @@ namespace CoverGenerator
     public static class CoverGeneratorCore
     {
         private static readonly HttpClient http = new HttpClient();
+        private static readonly SemaphoreSlim gate = new SemaphoreSlim(4);
 
         public static async Task GenerateAsync(Game game, CoverGeneratorSettings settings, IPlayniteAPI api)
+        {
+            await gate.WaitAsync();
+            try
+            {
+                await GenerateInternalAsync(game, settings, api);
+            }
+            finally
+            {
+                gate.Release();
+            }
+        }
+
+        private static async Task GenerateInternalAsync(Game game, CoverGeneratorSettings settings, IPlayniteAPI api)
         {
             if (game == null)
                 return;
@@ -32,15 +47,25 @@ namespace CoverGenerator
             try
             {
                 string logoPath = null;
+
+                string emlLogoPath = Path.Combine(
+                    api.Paths.ConfigurationPath, "ExtraMetadata", "games", game.Id.ToString(), "Logo.png");
+                bool emlExists = settings.UseEmlLogo && File.Exists(emlLogoPath);
+
                 if (settings.PreferCustomLogo && !string.IsNullOrWhiteSpace(settings.CustomLogoPath) && File.Exists(settings.CustomLogoPath))
                 {
                     logoPath = settings.CustomLogoPath;
+                }
+                else if (emlExists)
+                {
+                    logoPath = emlLogoPath;
                 }
                 else if (!string.IsNullOrWhiteSpace(settings.SteamGridDbApiKey))
                 {
                     tempLogo = await DownloadLogoFromSgdb(game.Name, settings.SteamGridDbApiKey, settings.LogoPick, api);
                     logoPath = tempLogo;
                 }
+
                 if (string.IsNullOrEmpty(logoPath) && !string.IsNullOrWhiteSpace(settings.CustomLogoPath) && File.Exists(settings.CustomLogoPath))
                     logoPath = settings.CustomLogoPath;
 
@@ -49,7 +74,7 @@ namespace CoverGenerator
                     api.Notifications.Add(new NotificationMessage(
                         $"CoverGen_NoLogo_{game.Id}",
                         $"No logo found for {game.Name}.",
-                        NotificationType.Info));
+                        NotificationType.Warning));
                 }
 
                 using (var bg = new MagickImage(settings.BackgroundPath))
@@ -184,7 +209,7 @@ namespace CoverGenerator
                         api.Notifications.Add(new NotificationMessage(
                             $"CoverGen_SgdbSearch_{Guid.NewGuid()}",
                             $"SteamGridDB search failed for '{gameName}': HTTP {(int)searchResp.StatusCode}",
-                            NotificationType.Info));
+                            NotificationType.Warning));
                         return null;
                     }
 
@@ -196,7 +221,7 @@ namespace CoverGenerator
                         api.Notifications.Add(new NotificationMessage(
                             $"CoverGen_SgdbSearch_{Guid.NewGuid()}",
                             $"SteamGridDB search returned no results for '{gameName}'.",
-                            NotificationType.Info));
+                            NotificationType.Warning));
                         return null;
                     }
                     int gameId = dataArray[0]["id"].Value<int>();
@@ -212,7 +237,7 @@ namespace CoverGenerator
                             api.Notifications.Add(new NotificationMessage(
                                 $"CoverGen_SgdbLogo_{Guid.NewGuid()}",
                                 $"SteamGridDB logo fetch failed for '{gameName}': HTTP {(int)logoResp.StatusCode}",
-                                NotificationType.Info));
+                                NotificationType.Warning));
                             return null;
                         }
 
@@ -224,7 +249,7 @@ namespace CoverGenerator
                             api.Notifications.Add(new NotificationMessage(
                                 $"CoverGen_SgdbLogo_{Guid.NewGuid()}",
                                 $"SteamGridDB has no logos for '{gameName}' (id {gameId}).",
-                                NotificationType.Info));
+                                NotificationType.Warning));
                             return null;
                         }
 
@@ -256,7 +281,7 @@ namespace CoverGenerator
                                     api.Notifications.Add(new NotificationMessage(
                                         $"CoverGen_BadLogo_{Guid.NewGuid()}",
                                         $"Downloaded logo for '{gameName}' is empty.",
-                                        NotificationType.Info));
+                                        NotificationType.Warning));
                                     try { File.Delete(localPath); } catch { }
                                     return null;
                                 }
@@ -267,7 +292,7 @@ namespace CoverGenerator
                             api.Notifications.Add(new NotificationMessage(
                                 $"CoverGen_BadLogo_{Guid.NewGuid()}",
                                 $"Downloaded logo for '{gameName}' is not a valid image: {ex.Message}",
-                                NotificationType.Info));
+                                NotificationType.Warning));
                             try { File.Delete(localPath); } catch { }
                             return null;
                         }
