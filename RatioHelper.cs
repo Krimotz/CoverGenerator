@@ -13,7 +13,7 @@ namespace CoverGenerator
 
         public static List<ColorItem> ColorValues => Enum.GetValues(typeof(LogoColorMode))
             .Cast<LogoColorMode>()
-            .Select(c => new ColorItem { Value = c, Display = c.ToString() })
+            .Select(c => new ColorItem { Value = c, Display = ColorDisplay(c) })
             .ToList();
 
         public static List<SizeItem> SizeValues => Enum.GetValues(typeof(LogoSizeMode))
@@ -46,6 +46,20 @@ namespace CoverGenerator
                 case LogoSizeMode.FillWidth: return "Fill width";
                 case LogoSizeMode.Margin10Percent: return "Fit with 10% margin";
                 default: return s.ToString();
+            }
+        }
+
+        private static string ColorDisplay(LogoColorMode c)
+        {
+            switch (c)
+            {
+                case LogoColorMode.Original: return "Original";
+                case LogoColorMode.Grayscale: return "Grayscale";
+                case LogoColorMode.White: return "White";
+                case LogoColorMode.Black: return "Black";
+                case LogoColorMode.PreserveRed: return "Grayscale + red accent";
+                case LogoColorMode.DominantColor: return "Grayscale + dominant color (experimental)";
+                default: return c.ToString();
             }
         }
     }
