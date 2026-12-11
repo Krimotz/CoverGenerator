@@ -38,16 +38,29 @@ namespace CoverGenerator
         {
             yield return new GameMenuItem
             {
-                Description = "Generate Cover",
+                Description = "Generate Cover (use saved settings)",
                 MenuSection = "Cover Generator",
                 Action = (menuArgs) =>
                 {
                     foreach (var game in menuArgs.Games)
-                    {
-                        _ = CoverGeneratorCore.GenerateAsync(game, settings, api);
-                    }
+                        _ = CoverGeneratorCore.GenerateAsync(game, settings, api, null);
                 }
             };
+
+            foreach (LogoColorMode mode in Enum.GetValues(typeof(LogoColorMode)))
+            {
+                var captured = mode;
+                yield return new GameMenuItem
+                {
+                    Description = $"Generate Cover ({RatioHelper.ColorDisplayPublic(captured)})",
+                    MenuSection = "Cover Generator",
+                    Action = (menuArgs) =>
+                    {
+                        foreach (var game in menuArgs.Games)
+                            _ = CoverGeneratorCore.GenerateAsync(game, settings, api, captured);
+                    }
+                };
+            }
         }
     }
 }
