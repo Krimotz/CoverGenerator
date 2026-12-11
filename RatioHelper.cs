@@ -8,10 +8,20 @@ namespace CoverGenerator
     {
         public static List<RatioItem> RatioValues => Enum.GetValues(typeof(OutputRatio))
             .Cast<OutputRatio>()
-            .Select(r => new RatioItem { Value = r, Display = DisplayName(r) })
+            .Select(r => new RatioItem { Value = r, Display = RatioDisplay(r) })
             .ToList();
 
-        private static string DisplayName(OutputRatio r)
+        public static List<ColorItem> ColorValues => Enum.GetValues(typeof(LogoColorMode))
+            .Cast<LogoColorMode>()
+            .Select(c => new ColorItem { Value = c, Display = c.ToString() })
+            .ToList();
+
+        public static List<SizeItem> SizeValues => Enum.GetValues(typeof(LogoSizeMode))
+            .Cast<LogoSizeMode>()
+            .Select(s => new SizeItem { Value = s, Display = s == LogoSizeMode.Fixed ? "Fixed (60% shorter side)" : "Fill width" })
+            .ToList();
+
+        private static string RatioDisplay(OutputRatio r)
         {
             switch (r)
             {
@@ -24,9 +34,7 @@ namespace CoverGenerator
         }
     }
 
-    public class RatioItem
-    {
-        public OutputRatio Value { get; set; }
-        public string Display { get; set; }
-    }
+    public class RatioItem { public OutputRatio Value { get; set; } public string Display { get; set; } }
+    public class ColorItem { public LogoColorMode Value { get; set; } public string Display { get; set; } }
+    public class SizeItem { public LogoSizeMode Value { get; set; } public string Display { get; set; } }
 }
