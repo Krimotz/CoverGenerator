@@ -38,7 +38,7 @@ namespace CoverGenerator
                 }
                 else if (!string.IsNullOrWhiteSpace(settings.SteamGridDbApiKey))
                 {
-                    tempLogo = await DownloadLogoFromSgdb(game.Name, settings.SteamGridDbApiKey, api);
+                    tempLogo = await DownloadLogoFromSgdb(game.Name, settings.SteamGridDbApiKey, settings.LogoPick, api);
                     logoPath = tempLogo;
                 }
                 if (string.IsNullOrEmpty(logoPath) && !string.IsNullOrWhiteSpace(settings.CustomLogoPath) && File.Exists(settings.CustomLogoPath))
@@ -163,7 +163,7 @@ namespace CoverGenerator
             }
         }
 
-        private static async Task<string> DownloadLogoFromSgdb(string gameName, string apiKey, IPlayniteAPI api)
+        private static async Task<string> DownloadLogoFromSgdb(string gameName, string apiKey, LogoPickMode pickMode, IPlayniteAPI api)
         {
             try
             {
@@ -222,7 +222,21 @@ namespace CoverGenerator
                                 NotificationType.Warning));
                             return null;
                         }
-                        string url = logos[0]["url"].Value<string>();
+
+                        int pickIndex;
+                        switch (pickMode)
+                        {
+                            case LogoPickMode.Second: pickIndex = 1; break;
+                            case LogoPickMode.Third: pickIndex = 2; break;
+                            case LogoPickMode.Random: pickIndex = new Random().Next(0, logos.Count); break;
+                            case LogoPickMode.First:
+                            default: pickIndex = 0; break;
+                        }
+
+                        if (pickIndex >= logos.Count)
+                            pickIndex = logos.Count - 1;
+
+                        string url = logos[pickIndex]["url"].Value<string>();
 
                         byte[] bytes = await http.GetByteArrayAsync(url);
                         string localPath = Path.Combine(Path.GetTempPath(), $"logo_{Guid.NewGuid()}.png");
