@@ -5,7 +5,7 @@ namespace CoverGenerator
 {
     public enum OutputRatio { None, Square, ThreeFour, NineSixteen }
     public enum LogoColorMode { Original, Grayscale, White, Black }
-    public enum LogoSizeMode { Fixed, FillWidth }
+    public enum LogoSizeMode { Fixed, FillWidth, Margin10Percent }
     public enum LogoPickMode { First, Second, Third, Random }
 
     public class CoverGeneratorSettings : ObservableObject, ISettings
