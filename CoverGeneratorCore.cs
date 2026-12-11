@@ -49,7 +49,7 @@ namespace CoverGenerator
                     api.Notifications.Add(new NotificationMessage(
                         $"CoverGen_NoLogo_{game.Id}",
                         $"No logo found for {game.Name}.",
-                        NotificationType.Info));
+                        NotificationType.Warning));
                 }
 
                 using (var bg = new MagickImage(settings.BackgroundPath))
@@ -142,66 +142,95 @@ namespace CoverGenerator
         {
             try
             {
-                http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
-
-                string searchUrl = $"https://www.steamgriddb.com/api/v2/search/autocomplete/{Uri.EscapeDataString(gameName)}";
-                string searchJson = await http.GetStringAsync(searchUrl);
-                var searchObj = JObject.Parse(searchJson);
-                var dataArray = searchObj["data"] as JArray;
-                if (dataArray == null || dataArray.Count == 0)
+                var searchUrl = $"https://www.steamgriddb.com/api/v2/search/autocomplete/{Uri.EscapeDataString(gameName)}";
+                using (var searchReq = new HttpRequestMessage(HttpMethod.Get, searchUrl))
                 {
-                    api.Notifications.Add(new NotificationMessage(
-                        $"CoverGen_SgdbSearch_{Guid.NewGuid()}",
-                        $"SteamGridDB search returned no results for '{gameName}'.",
-                        NotificationType.Info));
-                    return null;
-                }
-                int gameId = dataArray[0]["id"].Value<int>();
+                    searchReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
 
-                string logoUrl = $"https://www.steamgriddb.com/api/v2/logos/game/{gameId}";
-                string logoJson = await http.GetStringAsync(logoUrl);
-                var logoObj = JObject.Parse(logoJson);
-                var logos = logoObj["data"] as JArray;
-                if (logos == null || logos.Count == 0)
-                {
-                    api.Notifications.Add(new NotificationMessage(
-                        $"CoverGen_SgdbLogo_{Guid.NewGuid()}",
-                        $"SteamGridDB has no logos for '{gameName}' (id {gameId}).",
-                        NotificationType.Info));
-                    return null;
-                }
-                string url = logos[0]["url"].Value<string>();
+                    var searchResp = await http.SendAsync(searchReq);
 
-                byte[] bytes = await http.GetByteArrayAsync(url);
-                string localPath = Path.Combine(Path.GetTempPath(), $"logo_{Guid.NewGuid()}.png");
-                File.WriteAllBytes(localPath, bytes);
-
-                try
-                {
-                    using (var test = new MagickImage(localPath))
+                    if (!searchResp.IsSuccessStatusCode)
                     {
-                        if (test.Width == 0 || test.Height == 0)
+                        api.Notifications.Add(new NotificationMessage(
+                            $"CoverGen_SgdbSearch_{Guid.NewGuid()}",
+                            $"SteamGridDB search failed for '{gameName}': HTTP {(int)searchResp.StatusCode}",
+                            NotificationType.Warning));
+                        return null;
+                    }
+
+                    string searchJson = await searchResp.Content.ReadAsStringAsync();
+                    var searchObj = JObject.Parse(searchJson);
+                    var dataArray = searchObj["data"] as JArray;
+                    if (dataArray == null || dataArray.Count == 0)
+                    {
+                        api.Notifications.Add(new NotificationMessage(
+                            $"CoverGen_SgdbSearch_{Guid.NewGuid()}",
+                            $"SteamGridDB search returned no results for '{gameName}'.",
+                            NotificationType.Warning));
+                        return null;
+                    }
+                    int gameId = dataArray[0]["id"].Value<int>();
+
+                    var logoUrl = $"https://www.steamgriddb.com/api/v2/logos/game/{gameId}";
+                    using (var logoReq = new HttpRequestMessage(HttpMethod.Get, logoUrl))
+                    {
+                        logoReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+                        var logoResp = await http.SendAsync(logoReq);
+
+                        if (!logoResp.IsSuccessStatusCode)
+                        {
+                            api.Notifications.Add(new NotificationMessage(
+                                $"CoverGen_SgdbLogo_{Guid.NewGuid()}",
+                                $"SteamGridDB logo fetch failed for '{gameName}': HTTP {(int)logoResp.StatusCode}",
+                                NotificationType.Warning));
+                            return null;
+                        }
+
+                        string logoJson = await logoResp.Content.ReadAsStringAsync();
+                        var logoObj = JObject.Parse(logoJson);
+                        var logos = logoObj["data"] as JArray;
+                        if (logos == null || logos.Count == 0)
+                        {
+                            api.Notifications.Add(new NotificationMessage(
+                                $"CoverGen_SgdbLogo_{Guid.NewGuid()}",
+                                $"SteamGridDB has no logos for '{gameName}' (id {gameId}).",
+                                NotificationType.Warning));
+                            return null;
+                        }
+                        string url = logos[0]["url"].Value<string>();
+
+                        byte[] bytes = await http.GetByteArrayAsync(url);
+                        string localPath = Path.Combine(Path.GetTempPath(), $"logo_{Guid.NewGuid()}.png");
+                        File.WriteAllBytes(localPath, bytes);
+
+                        try
+                        {
+                            using (var test = new MagickImage(localPath))
+                            {
+                                if (test.Width == 0 || test.Height == 0)
+                                {
+                                    api.Notifications.Add(new NotificationMessage(
+                                        $"CoverGen_BadLogo_{Guid.NewGuid()}",
+                                        $"Downloaded logo for '{gameName}' is empty.",
+                                        NotificationType.Warning));
+                                    try { File.Delete(localPath); } catch { }
+                                    return null;
+                                }
+                            }
+                        }
+                        catch (Exception ex)
                         {
                             api.Notifications.Add(new NotificationMessage(
                                 $"CoverGen_BadLogo_{Guid.NewGuid()}",
-                                $"Downloaded logo for '{gameName}' is empty.",
-                                NotificationType.Info));
+                                $"Downloaded logo for '{gameName}' is not a valid image: {ex.Message}",
+                                NotificationType.Warning));
                             try { File.Delete(localPath); } catch { }
                             return null;
                         }
+
+                        return localPath;
                     }
                 }
-                catch (Exception ex)
-                {
-                    api.Notifications.Add(new NotificationMessage(
-                        $"CoverGen_BadLogo_{Guid.NewGuid()}",
-                        $"Downloaded logo for '{gameName}' is not a valid image: {ex.Message}",
-                        NotificationType.Info));
-                    try { File.Delete(localPath); } catch { }
-                    return null;
-                }
-
-                return localPath;
             }
             catch (Exception ex)
             {
