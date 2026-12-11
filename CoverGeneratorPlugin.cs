@@ -10,6 +10,8 @@ namespace CoverGenerator
     {
         public override Guid Id { get; } = Guid.Parse("b7e2a1c4-3f5d-4e8a-9c6b-1d2e3f4a5b6c");
 
+        public override bool HasSettings => true;
+
         private CoverGeneratorSettings settings;
         private readonly IPlayniteAPI api;
 
@@ -17,14 +19,11 @@ namespace CoverGenerator
 
         public CoverGeneratorPlugin(IPlayniteAPI api) : base(api)
         {
+            ImageMagick.MagickAnyCPU.CacheDirectory = System.IO.Path.Combine(api.Paths.ExtensionsDataPath, "MagickCache");
+
             this.api = api;
             Api = api;
             settings = new CoverGeneratorSettings(this);
-
-            Properties = new GenericPluginProperties
-            {
-                HasSettings = true
-            };
         }
 
         public override ISettings GetSettings(bool firstRunSettings) => settings;
