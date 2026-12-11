@@ -16,44 +16,73 @@ namespace CoverGenerator
 
         public static async Task GenerateAsync(Game game, CoverGeneratorSettings settings, IPlayniteAPI api)
         {
-            if (game == null || string.IsNullOrWhiteSpace(settings.BackgroundPath))
+            if (game == null)
                 return;
+
+            if (string.IsNullOrWhiteSpace(settings.BackgroundPath) || !File.Exists(settings.BackgroundPath))
+            {
+                api.Notifications.Add(new NotificationMessage(
+                    $"CoverGen_NoBg_{game.Id}",
+                    $"Background image not set or not found for {game.Name}.",
+                    NotificationType.Error));
+                return;
+            }
 
             string tempLogo = null;
             try
             {
                 string logoPath = null;
-                if (settings.PreferCustomLogo && File.Exists(settings.CustomLogoPath))
+                if (settings.PreferCustomLogo && !string.IsNullOrWhiteSpace(settings.CustomLogoPath) && File.Exists(settings.CustomLogoPath))
+                {
                     logoPath = settings.CustomLogoPath;
+                }
                 else if (!string.IsNullOrWhiteSpace(settings.SteamGridDbApiKey))
                 {
-                    tempLogo = await DownloadLogoFromSgdb(game.Name, settings.SteamGridDbApiKey);
+                    tempLogo = await DownloadLogoFromSgdb(game.Name, settings.SteamGridDbApiKey, api);
                     logoPath = tempLogo;
                 }
-                if (string.IsNullOrEmpty(logoPath) && File.Exists(settings.CustomLogoPath))
+                if (string.IsNullOrEmpty(logoPath) && !string.IsNullOrWhiteSpace(settings.CustomLogoPath) && File.Exists(settings.CustomLogoPath))
                     logoPath = settings.CustomLogoPath;
 
-                int targetW, targetH;
-                GetTargetSize(settings.Ratio, settings.Landscape, out targetW, out targetH);
+                if (string.IsNullOrEmpty(logoPath) || !File.Exists(logoPath))
+                {
+                    api.Notifications.Add(new NotificationMessage(
+                        $"CoverGen_NoLogo_{game.Id}",
+                        $"No logo found for {game.Name}.",
+                        NotificationType.Warning));
+                }
 
                 using (var bg = new MagickImage(settings.BackgroundPath))
                 {
-                    var geo = new MagickGeometry(targetW, targetH) { FillArea = true };
-                    bg.Resize(geo);
-                    bg.Crop(targetW, targetH, Gravity.Center);
-                    bg.RePage();
+                    int targetW, targetH;
+
+                    if (settings.Ratio == OutputRatio.None)
+                    {
+                        targetW = (int)bg.Width;
+                        targetH = (int)bg.Height;
+                    }
+                    else
+                    {
+                        GetTargetSize(settings.Ratio, settings.Landscape, out targetW, out targetH);
+                        var geo = new MagickGeometry(targetW, targetH) { FillArea = true };
+                        bg.Resize(geo);
+                        bg.Crop(targetW, targetH, Gravity.Center);
+                        bg.RePage();
+                    }
 
                     if (!string.IsNullOrEmpty(logoPath) && File.Exists(logoPath))
                     {
                         using (var logo = new MagickImage(logoPath))
                         {
                             logo.ColorSpace = ColorSpace.Gray;
+
                             double shorterSide = Math.Min(targetW, targetH);
                             double maxLogoDim = shorterSide * 0.6;
                             double logoMax = Math.Max(logo.Width, logo.Height);
                             double scale = maxLogoDim / logoMax;
                             if (scale < 1.0)
                                 logo.Resize((int)(logo.Width * scale), (int)(logo.Height * scale));
+
                             bg.Composite(logo, Gravity.Center, CompositeOperator.Over);
                         }
                     }
@@ -109,7 +138,7 @@ namespace CoverGenerator
             }
         }
 
-        private static async Task<string> DownloadLogoFromSgdb(string gameName, string apiKey)
+        private static async Task<string> DownloadLogoFromSgdb(string gameName, string apiKey, IPlayniteAPI api)
         {
             try
             {
@@ -119,23 +148,67 @@ namespace CoverGenerator
                 string searchJson = await http.GetStringAsync(searchUrl);
                 var searchObj = JObject.Parse(searchJson);
                 var dataArray = searchObj["data"] as JArray;
-                if (dataArray == null || dataArray.Count == 0) return null;
+                if (dataArray == null || dataArray.Count == 0)
+                {
+                    api.Notifications.Add(new NotificationMessage(
+                        $"CoverGen_SgdbSearch_{Guid.NewGuid()}",
+                        $"SteamGridDB search returned no results for '{gameName}'.",
+                        NotificationType.Warning));
+                    return null;
+                }
                 int gameId = dataArray[0]["id"].Value<int>();
 
                 string logoUrl = $"https://www.steamgriddb.com/api/v2/logos/game/{gameId}";
                 string logoJson = await http.GetStringAsync(logoUrl);
                 var logoObj = JObject.Parse(logoJson);
                 var logos = logoObj["data"] as JArray;
-                if (logos == null || logos.Count == 0) return null;
+                if (logos == null || logos.Count == 0)
+                {
+                    api.Notifications.Add(new NotificationMessage(
+                        $"CoverGen_SgdbLogo_{Guid.NewGuid()}",
+                        $"SteamGridDB has no logos for '{gameName}' (id {gameId}).",
+                        NotificationType.Warning));
+                    return null;
+                }
                 string url = logos[0]["url"].Value<string>();
 
                 byte[] bytes = await http.GetByteArrayAsync(url);
                 string localPath = Path.Combine(Path.GetTempPath(), $"logo_{Guid.NewGuid()}.png");
                 File.WriteAllBytes(localPath, bytes);
+
+                try
+                {
+                    using (var test = new MagickImage(localPath))
+                    {
+                        if (test.Width == 0 || test.Height == 0)
+                        {
+                            api.Notifications.Add(new NotificationMessage(
+                                $"CoverGen_BadLogo_{Guid.NewGuid()}",
+                                $"Downloaded logo for '{gameName}' is empty.",
+                                NotificationType.Warning));
+                            try { File.Delete(localPath); } catch { }
+                            return null;
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    api.Notifications.Add(new NotificationMessage(
+                        $"CoverGen_BadLogo_{Guid.NewGuid()}",
+                        $"Downloaded logo for '{gameName}' is not a valid image: {ex.Message}",
+                        NotificationType.Warning));
+                    try { File.Delete(localPath); } catch { }
+                    return null;
+                }
+
                 return localPath;
             }
-            catch
+            catch (Exception ex)
             {
+                api.Notifications.Add(new NotificationMessage(
+                    $"CoverGen_Sgdb_{Guid.NewGuid()}",
+                    $"SteamGridDB request failed for '{gameName}': {ex.Message}",
+                    NotificationType.Error));
                 return null;
             }
         }
