@@ -49,7 +49,7 @@ namespace CoverGenerator
                     api.Notifications.Add(new NotificationMessage(
                         $"CoverGen_NoLogo_{game.Id}",
                         $"No logo found for {game.Name}.",
-                        NotificationType.Warning));
+                        NotificationType.Info));
                 }
 
                 using (var bg = new MagickImage(settings.BackgroundPath))
@@ -180,7 +180,7 @@ namespace CoverGenerator
                         api.Notifications.Add(new NotificationMessage(
                             $"CoverGen_SgdbSearch_{Guid.NewGuid()}",
                             $"SteamGridDB search failed for '{gameName}': HTTP {(int)searchResp.StatusCode}",
-                            NotificationType.Warning));
+                            NotificationType.Info));
                         return null;
                     }
 
@@ -192,7 +192,7 @@ namespace CoverGenerator
                         api.Notifications.Add(new NotificationMessage(
                             $"CoverGen_SgdbSearch_{Guid.NewGuid()}",
                             $"SteamGridDB search returned no results for '{gameName}'.",
-                            NotificationType.Warning));
+                            NotificationType.Info));
                         return null;
                     }
                     int gameId = dataArray[0]["id"].Value<int>();
@@ -208,7 +208,7 @@ namespace CoverGenerator
                             api.Notifications.Add(new NotificationMessage(
                                 $"CoverGen_SgdbLogo_{Guid.NewGuid()}",
                                 $"SteamGridDB logo fetch failed for '{gameName}': HTTP {(int)logoResp.StatusCode}",
-                                NotificationType.Warning));
+                                NotificationType.Info));
                             return null;
                         }
 
@@ -220,7 +220,7 @@ namespace CoverGenerator
                             api.Notifications.Add(new NotificationMessage(
                                 $"CoverGen_SgdbLogo_{Guid.NewGuid()}",
                                 $"SteamGridDB has no logos for '{gameName}' (id {gameId}).",
-                                NotificationType.Warning));
+                                NotificationType.Info));
                             return null;
                         }
 
@@ -252,7 +252,7 @@ namespace CoverGenerator
                                     api.Notifications.Add(new NotificationMessage(
                                         $"CoverGen_BadLogo_{Guid.NewGuid()}",
                                         $"Downloaded logo for '{gameName}' is empty.",
-                                        NotificationType.Warning));
+                                        NotificationType.Info));
                                     try { File.Delete(localPath); } catch { }
                                     return null;
                                 }
@@ -263,7 +263,7 @@ namespace CoverGenerator
                             api.Notifications.Add(new NotificationMessage(
                                 $"CoverGen_BadLogo_{Guid.NewGuid()}",
                                 $"Downloaded logo for '{gameName}' is not a valid image: {ex.Message}",
-                                NotificationType.Warning));
+                                NotificationType.Info));
                             try { File.Delete(localPath); } catch { }
                             return null;
                         }
